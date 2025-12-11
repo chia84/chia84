@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>照片浮水印生成器</title>
+    <!-- 載入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    // 使用 Inter 或系統預設字體
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 確保檔案輸入框的樣式一致性 */
+        .file-input-btn {
+            @apply flex-1 px-4 py-2 text-white rounded-lg shadow transition duration-150 font-medium;
+        }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 p-4 sm:p-8">
+
+<div class="max-w-4xl mx-auto bg-white p-6 sm:p-8 rounded-xl shadow-2xl">
+    <h1 class="text-3xl font-extrabold text-blue-600 text-center mb-6">📷 照片浮水印生成器</h1>
+
+    <!-- 錯誤/訊息提示區 -->
+    <div id="errorMessage" class="hidden p-3 mt-4 text-center rounded-lg bg-red-100 text-red-700 font-medium" role="alert">
+        <!-- 錯誤訊息將顯示在這裡 -->
+    </div>
+
+    <!-- 1. 選擇照片來源 (上傳檔案 / 拍攝照片) -->
+    <div class="flex flex-col mb-6">
+        <label class="mb-2 font-semibold text-gray-700 text-sm">📸 選擇照片來源</label>
+        <div class="flex space-x-4">
+            <!-- 隱藏的檔案上傳輸入 -->
+            <input type="file" id="imageUploadFile" accept="image/jpeg, image/png" onchange="handleImageInput(this)" class="hidden">
+            <!-- 隱藏的相機輸入 (使用 capture 屬性引導行動裝置啟用相機) -->
+            <input type="file" id="imageUploadCamera" accept="image/jpeg, image/png" capture="environment" onchange="handleImageInput(this)" class="hidden">
+            
+            <button onclick="document.getElementById('imageUploadFile').click()" class="file-input-btn bg-blue-500 hover:bg-blue-600">
+                📁 上傳檔案
+            </button>
+            <button onclick="document.getElementById('imageUploadCamera').click()" class="file-input-btn bg-indigo-500 hover:bg-indigo-600">
+                📷 拍攝照片
+            </button>
+        </div>
+    </div>
+
+    <!-- 圖片預覽區 -->
+    <div class="text-center mb-8 p-6 border-2 border-dashed border-blue-400 rounded-xl min-h-48 flex justify-center items-center flex-col bg-blue-50/50 relative shadow-inner">
+        <img id="imagePreview" alt="上傳圖片預覽" class="max-w-full max-h-[500px] rounded-lg shadow-lg hidden">
+        <p id="placeholderText" class="text-gray-500 text-lg font-medium">請先上傳照片</p>
+    </div>
+
+    <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">📝 浮水印內容輸入</h2>
+    
+    <!-- 控制面板 Grid Layout -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 border border-gray-200 rounded-xl bg-gray-50 mb-8 shadow-md">
+        <!-- 公司名稱 -->
+        <div class="flex flex-col">
+            <label for="companyName" class="mb-1 font-semibold text-gray-700 text-sm">公司名稱 <span class="text-red-500">*</span></label>
+            <select id="companyName" class="p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                <option value="">-- 請選擇 --</option>
+                <option value="互益營造股份有限公司">互益營造股份有限公司</option>
+                <option value="互祐營造股份有限公司">互祐營造股份有限公司</option>
+            </select>
+        </div>
+
+        <!-- 2. 工地名稱 (下拉式選單) -->
+        <div class="flex flex-col">
+            <label for="siteName" class="mb-1 font-semibold text-gray-700 text-sm">工地名稱</label>
+            <select id="siteName" class="p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                <option value="">-- 請選擇 --</option>
+                <option value="梧棲全聯">梧棲全聯</option>
+                <option value="烏日廣達">烏日廣達</option>
+                <option value="斗六築喬">斗六築喬</option>
+                <option value="萬安段">萬安段</option>
+                <option value="大里理澄">大里理澄</option>
+                <option value="潭子龍德">潭子龍德</option>
+                <option value="善美真">善美真</option>
+                <option value="上石碑理澄">上石碑理澄</option>
+                <option value="九如瑞洲">九如瑞洲</option>
+                <option value="北屯臻裕">北屯臻裕</option>
+                <option value="清水群智">清水群智</option>
+                <option value="北屯日灃">北屯日灃</option>
+                <option value="大肚全聯">大肚全聯</option>
+            </select>
+        </div>
+
+        <!-- 施工項目 -->
+        <div class="flex flex-col">
+            <label for="projectItem" class="mb-1 font-semibold text-gray-700 text-sm">施工項目</label>
+            <input type="text" id="projectItem" placeholder="請輸入施工項目" class="p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+        </div>
+
+        <!-- 施工日期 -->
+        <div class="flex flex-col">
+            <label class="mb-1 font-semibold text-gray-700 text-sm">施工日期 (西元/月/日)</label>
+            <div class="flex space-x-2">
+                <select id="yearSelect" class="flex-1 p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150"></select>
+                <select id="monthSelect" class="flex-1 p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150"></select>
+                <select id="daySelect" class="flex-1 p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150"></select>
+            </div>
+        </div>
+
+        <!-- 施工位置 -->
+        <div class="flex flex-col">
+            <label for="location" class="mb-1 font-semibold text-gray-700 text-sm">施工位置</label>
+            <input type="text" id="location" placeholder="請輸入施工位置" class="p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+        </div>
+
+        <!-- 拍攝人員 -->
+        <div class="flex flex-col">
+            <label for="photographer" class="mb-1 font-semibold text-gray-700 text-sm">拍攝人員</label>
+            <input type="text" id="photographer" placeholder="請輸入拍攝人員姓名" class="p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+        </div>
+
+        <!-- 缺失內容 -->
+        <div class="flex flex-col md:col-span-2">
+            <label for="deficiency" class="mb-1 font-semibold text-gray-700 text-sm">缺失內容</label>
+            <textarea id="deficiency" placeholder="請輸入缺失內容 (若無則留空)" class="p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 resize-y min-h-[80px]"></textarea>
+        </div>
+    </div>
+
+    <!-- 動作按鈕 -->
+    <div class="text-center mt-6">
+        <button id="generateWatermarkBtn" onclick="generateAndDownloadWatermark()" disabled class="px-8 py-3 text-xl text-white bg-green-600 rounded-xl shadow-xl hover:bg-green-700 transition duration-300 font-bold disabled:bg-gray-400 disabled:cursor-not-allowed">
+            ✨ 生成浮水印並下載照片
+        </button>
+    </div>
+
+    <!-- 隱藏的 Canvas 用於繪製 -->
+    <canvas id="watermarkCanvas" class="hidden"></canvas>
+</div>
+
+<script>
+    const imagePreview = document.getElementById('imagePreview');
+    const placeholderText = document.getElementById('placeholderText');
+    const generateBtn = document.getElementById('generateWatermarkBtn');
+    const canvas = document.getElementById('watermarkCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let uploadedImage = null; // 儲存 Image 物件
+
+    // --- 訊息提示功能 (取代 alert) ---
+    function showMessage(message, type = 'error') {
+        const msgElement = document.getElementById('errorMessage');
+        msgElement.textContent = message;
+        msgElement.className = `p-3 mt-4 text-center rounded-lg font-medium ${type === 'error' ? 'bg-red-100 text-red-700 shadow-md' : 'bg-green-100 text-green-700 shadow-md'}`;
+        msgElement.style.display = 'block';
+
+        // 自動隱藏 (5 秒)
+        setTimeout(() => {
+            msgElement.style.display = 'none';
+        }, 5000);
+    }
+
+    // --- 日期下拉式選單初始化 ---
+    function initializeDateSelectors() {
+        const yearSelect = document.getElementById('yearSelect');
+        const monthSelect = document.getElementById('monthSelect');
+        const daySelect = document.getElementById('daySelect');
+        const currentYear = new Date().getFullYear();
+
+        // 年份 (當前年份前後 5 年)
+        for (let i = currentYear + 1; i >= currentYear - 5; i--) {
+            const option = new Option(i, i);
+            yearSelect.add(option);
+        }
+        yearSelect.value = currentYear;
+
+        // 月份 (1-12)
+        for (let i = 1; i <= 12; i++) {
+            const monthStr = String(i).padStart(2, '0');
+            const option = new Option(monthStr, monthStr);
+            monthSelect.add(option);
+        }
+        monthSelect.value = String(new Date().getMonth() + 1).padStart(2, '0');
+
+        // 日期 (1-31)
+        for (let i = 1; i <= 31; i++) {
+            const dayStr = String(i).padStart(2, '0');
+            const option = new Option(dayStr, dayStr);
+            daySelect.add(option);
+        }
+        daySelect.value = String(new Date().getDate()).padStart(2, '0');
+    }
+
+    // --- 圖片輸入處理功能 (適用於檔案或相機) ---
+    function handleImageInput(inputElement) {
+        const file = inputElement.files[0];
+        
+        // 確保在選擇新檔案時，清除另一個隱藏輸入的檔案，避免混淆
+        const otherInputId = inputElement.id === 'imageUploadFile' ? 'imageUploadCamera' : 'imageUploadFile';
+        document.getElementById(otherInputId).value = '';
+
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                imagePreview.src = e.target.result;
+                imagePreview.classList.remove('hidden');
+                placeholderText.classList.add('hidden');
+                generateBtn.disabled = false;
+
+                // 準備 Image 物件用於 Canvas 繪製
+                uploadedImage = new Image();
+                uploadedImage.onload = function() {
+                    // 圖片載入完成
+                };
+                uploadedImage.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        } else {
+            // 如果用戶取消了選擇 (例如打開相機又關閉)
+            imagePreview.classList.add('hidden');
+            placeholderText.classList.remove('hidden');
+            generateBtn.disabled = true;
+            uploadedImage = null;
+        }
+        // 清除任何舊的錯誤訊息
+        document.getElementById('errorMessage').style.display = 'none';
+    }
+
+    // --- Canvas 文本換行器 ---
+    function wrapText(ctx, text, maxWidth, fontSize) {
+        // 設定字體以確保測量準確
+        ctx.font = `${fontSize}px sans-serif`; 
+        const words = text.split(''); // 簡化處理，將每個字符視為一個「單詞」以實現硬性換行
+        let line = '';
+        const lines = [];
+
+        for (let i = 0; i < words.length; i++) {
+            const testLine = line + words[i];
+            const metrics = ctx.measureText(testLine);
+
+            if (metrics.width > maxWidth && line !== '') {
+                lines.push(line);
+                line = words[i];
+            } else {
+                line = testLine;
+            }
+        }
+        lines.push(line);
+        return lines;
+    }
+
+    // --- 浮水印生成與下載核心功能 ---
+    function generateAndDownloadWatermark() {
+        if (!uploadedImage) {
+            showMessage("請先上傳照片！");
+            return;
+        }
+        const companyName = document.getElementById('companyName').value;
+        if (companyName === "") {
+            showMessage("請選擇公司名稱！");
+            return;
+        }
+
+        // 1. 設定 Canvas 尺寸與圖片
+        canvas.width = uploadedImage.width;
+        canvas.height = uploadedImage.height;
+        ctx.drawImage(uploadedImage, 0, 0);
+
+        // 2. 準備浮水印文字
+        const siteName = document.getElementById('siteName').value; // 現在是 select 的值
+        const projectItem = document.getElementById('projectItem').value;
+        const year = document.getElementById('yearSelect').value;
+        const month = document.getElementById('monthSelect').value;
+        const day = document.getElementById('daySelect').value;
+        const location = document.getElementById('location').value;
+        const photographer = document.getElementById('photographer').value;
+        const deficiency = document.getElementById('deficiency').value;
+        const date = `${year}/${month}/${day}`;
+
+        // 整理要顯示的行內容 (僅包含有輸入值的項目)
+        const lineDefinitions = [
+            { key: '公司名稱', value: companyName, isTitle: true, isDeficiency: false },
+            { key: '施工日期', value: date, isTitle: false, isDeficiency: false },
+            { key: '工地名稱', value: siteName, isTitle: false, isDeficiency: false },
+            { key: '施工項目', value: projectItem, isTitle: false, isDeficiency: false },
+            { key: '施工位置', value: location, isTitle: false, isDeficiency: false },
+            { key: '拍攝人員', value: photographer, isTitle: false, isDeficiency: false },
+            { key: '缺失內容', value: deficiency, isTitle: false, isDeficiency: true },
+        ].filter(def => def.value.trim() !== '' || def.isTitle); // 保留公司名稱即使為空 (但已在上方檢查)
+
+        // 3. 設定繪圖參數
+        const padding = canvas.width * 0.02; // 圖片寬度的 2% 作為邊距
+        const lineHeight = canvas.height * 0.025; // 行高設為圖片高度的 2.5%
+        const baseFontSize = canvas.height * 0.018; // 基礎字體大小
+        const titleFontSize = baseFontSize * 1.4;
+
+        const startX = padding;
+        const textWidth = canvas.width - 2 * padding; // 文字區域寬度
+        const textLines = []; // 儲存所有已換行的最終文本行
+
+        // 4. 計算所有文本的最終行數和總高度
+        lineDefinitions.forEach(def => {
+            const prefix = def.isTitle ? '' : `${def.key}：`;
+            const textToWrap = def.isTitle ? def.value : def.value;
+            const currentFontSize = def.isTitle ? titleFontSize : baseFontSize;
+            
+            ctx.font = `${currentFontSize}px sans-serif`; // 暫時設定字體用於測量
+
+            if (def.isDeficiency) {
+                // 缺失內容需要先加上前綴，然後對整體進行換行
+                const wrapped = wrapText(ctx, prefix + textToWrap, textWidth, currentFontSize);
+                wrapped.forEach(line => textLines.push({ text: line, isTitle: false })); // 換行後的行不再視為 Title
+            } else if (def.isTitle) {
+                // Title 不換行
+                textLines.push({ text: textToWrap, isTitle: true });
+            } else {
+                // 其他行 (非 Title, 非 Deficiency)
+                const lineText = prefix + textToWrap;
+                const wrapped = wrapText(ctx, lineText, textWidth, currentFontSize);
+                // 為了簡潔性，非 Deficiency 的欄位預設只取第一行
+                textLines.push({ text: wrapped[0], isTitle: false });
+            }
+        });
+
+        // 計算總背景高度
+        const verticalSpacing = lineHeight * 0.5; // 行間距
+        let totalHeight = padding; // 底部邊距
+        
+        textLines.forEach((line, index) => {
+            // 每個行的高度
+            const lineSpace = line.isTitle ? lineHeight * 1.5 : lineHeight;
+            totalHeight += lineSpace;
+            if (index < textLines.length - 1) {
+                 totalHeight += verticalSpacing;
+            }
+        });
+
+        const backgroundY = canvas.height - totalHeight; // 背景條的 Y 座標
+
+        // 5. 繪製半透明黑色背景條 (從圖片左上角 [0, backgroundY] 畫到右下角 [canvas.width, canvas.height])
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.fillRect(0, backgroundY, canvas.width, canvas.height - backgroundY);
+        
+        // 6. 繪製文本
+        let currentY = canvas.height - padding; // 從底部邊界開始往上繪製
+        
+        ctx.fillStyle = 'white'; // 字體顏色
+        ctx.shadowColor = 'black';
+        ctx.shadowBlur = 2; // 輕微陰影增加可讀性
+        ctx.textBaseline = 'bottom'; // 從行底部開始定位
+
+        // 逆向疊代，從底部開始繪製
+        textLines.slice().reverse().forEach((line, index) => {
+            const fontSize = line.isTitle ? titleFontSize : baseFontSize;
+            const fontStyle = line.isTitle ? 'Bold' : '';
+            ctx.font = `${fontStyle} ${fontSize}px sans-serif`;
+            
+            const lineSpace = line.isTitle ? lineHeight * 1.5 : lineHeight;
+            
+            // 垂直定位
+            currentY -= lineSpace;
+            
+            // 繪製文本
+            ctx.fillText(line.text, startX, currentY);
+
+            // 調整到下一行起始位置 (加上行間距)
+            currentY -= verticalSpacing;
+        });
+
+        // 7. 導出圖片並下載
+        const dataURL = canvas.toDataURL('image/jpeg', 0.95); // 導出為 JPG 格式，品質 95%
+        
+        const a = document.createElement('a');
+        a.href = dataURL;
+        const filePrefix = companyName.replace(/股份有限公司|營造/g, '');
+        a.download = `Watermark_${filePrefix}_${date.replace(/\//g, '')}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        showMessage("浮水印生成並下載成功！", 'success');
+    }
+
+    // 啟動日期選擇器
+    initializeDateSelectors();
+
+</script>
+</body>
+</html>
